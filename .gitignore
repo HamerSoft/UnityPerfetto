@@ -1,5 +1,0 @@
-# Repository-level editor/OS files.
-# Unity-generated output is ignored by the .gitignore inside each Unity project.
-.vs/
-.idea/
-.DS_Store
