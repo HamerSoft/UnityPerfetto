@@ -11,5 +11,6 @@ priority: high
 - Implement events: slice begin/end, instant, int64/double counter, async begin/end by numeric `track_id`, `up_next_flow_id`, `up_set_thread_name`, thread-local `up_last_error`.
 - Unknown category / invalid args return status (no crash).
 
-## Open Questions
-- Confirm exact Perfetto macro/API names for the vendored SDK version.
+## Notes / Decisions
+- Use the vendored Perfetto C SDK (`native/perfetto/perfetto_c.h`, v60.0) APIs (`PerfettoTracingSession*`, `PerfettoTe*` / track-event C helpers) rather than C++ `TRACE_EVENT_*` macros; keep the existing `up_*` C ABI stable.
+- Confirm exact C SDK init/category/session call sequence during implementation (header is the source of truth).

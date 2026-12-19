@@ -10,5 +10,9 @@ priority: medium
 - Extend `.github/workflows/package-release.yml` to build and attach `PerfettoBindings-<version>.aar` alongside UPM package zip.
 - Verify 3-ABI libs packaged and AAR builds.
 
+## Progress
+- Partial (native CI/release groundwork, not AAR): `package-release.yml` now detects native changes on `main`, rebuilds/verifies `libunityperfetto.so` when `native/**` changed, and attaches `native-libs-v<version>.zip` alongside the UPM package zip. Native CI workflow also added (`.github/workflows/native-build.yml`).
+
 ## Open Questions
 - Manual UaaL Unity-export end-to-end test remains documented (not fully automated in CI).
+- AAR build/attach remains pending until the `:perfetto-bindings` Gradle module exists (Task 4/6).
