@@ -1,0 +1,6 @@
+perfetto=v60.0
+source=https://github.com/google/perfetto/releases/download/v60.0/perfetto-c-sdk-src.zip
+files=perfetto_c.h, perfetto_c.cc
+notes=Vendored Perfetto C SDK amalgamation (v60.0). Provides the libperfetto C API used by the unityperfetto wrapper.
+fetched=2026-12-19
+
