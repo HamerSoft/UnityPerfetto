@@ -7,4 +7,3 @@ description: 'UnityPerfetto a project that provides out of the box bindings for 
 ## Behaviour
 
 ## Open Questions
-
