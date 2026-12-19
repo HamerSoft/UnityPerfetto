@@ -1,0 +1,40 @@
+name: Package Release
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Release package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Read package version
+        id: package
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('UnityPerfettoPackage/package.json'))['version'])")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Build package archive
+        run: |
+          mkdir -p dist
+          zip -r "dist/UnityPerfettoPackage-${{ steps.package.outputs.version }}.zip" "UnityPerfettoPackage"
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${{ steps.package.outputs.tag }}"
+          ARCHIVE="dist/UnityPerfettoPackage-${{ steps.package.outputs.version }}.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ARCHIVE" --clobber
+          else
+            gh release create "$TAG" "$ARCHIVE" --target "${{ github.sha }}" --title "UnityPerfettoPackage $TAG" --generate-notes
+          fi
