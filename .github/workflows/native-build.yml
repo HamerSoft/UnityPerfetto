@@ -1,0 +1,44 @@
+name: Native Build
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-build.yml'
+  pull_request:
+    paths:
+      - 'native/**'
+      - '.github/workflows/native-build.yml'
+  workflow_dispatch:
+
+jobs:
+  build-native:
+    name: Build and verify native libs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "platforms;android-24" "ndk;26.1.10909125"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
+
+      - name: Build Android native libs
+        run: ./native/build_android.sh
+
+      - name: Verify native libs
+        run: ./native/verify.sh
+
+      - name: Upload native libs
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-libs
+          path: |
+            UnityPerfettoPackage/Plugins/Android/libs
+            UnityPerfettoAndroid/perfetto-bindings/src/main/jniLibs
+          retention-days: 14
