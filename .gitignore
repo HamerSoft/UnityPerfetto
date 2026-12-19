@@ -6,3 +6,6 @@
 
 # Native build outputs (prebuilt .so copies are committed under plugin dirs).
 native/build/
+
+# Superpowers local skill/workspace artifacts.
+.superpowers/
