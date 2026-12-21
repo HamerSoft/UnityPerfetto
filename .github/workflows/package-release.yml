@@ -60,13 +60,40 @@ jobs:
           mkdir -p dist
           zip -r "dist/UnityPerfettoPackage-${{ steps.package.outputs.version }}.zip" "UnityPerfettoPackage"
 
-      - name: Build native libs archive
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        run: |
+          sdkmanager --install "platforms;android-24" "ndk;26.1.10909125"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/26.1.10909125" >> "$GITHUB_ENV"
+
+      - name: Build Android native libs
+        run: ./native/build_android.sh
+
+      - name: Verify native libs
+        run: ./native/verify.sh
+
+      - name: Build Perfetto bindings AAR
+        working-directory: UnityPerfettoAndroid
+        run: ./gradlew :perfetto-bindings:assembleRelease
+
+      - name: Build package archive
         run: |
           mkdir -p dist
-          zip -j "dist/native-libs-v${{ steps.package.outputs.version }}.zip" \
-            UnityPerfettoAndroid/perfetto-bindings/src/main/jniLibs/arm64-v8a/libunityperfetto.so \
-            UnityPerfettoAndroid/perfetto-bindings/src/main/jniLibs/armeabi-v7a/libunityperfetto.so \
-            UnityPerfettoAndroid/perfetto-bindings/src/main/jniLibs/x86_64/libunityperfetto.so
+          zip -r "dist/UnityPerfettoPackage-${{ steps.package.outputs.version }}.zip" "UnityPerfettoPackage"
+
+      - name: Collect Android bindings AAR
+        run: |
+          mkdir -p dist
+          cp UnityPerfettoAndroid/perfetto-bindings/build/outputs/aar/perfetto-bindings-release.aar \
+            "dist/PerfettoBindings-${{ steps.package.outputs.version }}.aar"
 
       - name: Create GitHub release
         env:
@@ -74,9 +101,9 @@ jobs:
         run: |
           TAG="${{ steps.package.outputs.tag }}"
           ARCHIVE="dist/UnityPerfettoPackage-${{ steps.package.outputs.version }}.zip"
-          NATIVE_ARCHIVE="dist/native-libs-v${{ steps.package.outputs.version }}.zip"
+          AAR_ARCHIVE="dist/PerfettoBindings-${{ steps.package.outputs.version }}.aar"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$ARCHIVE" "$NATIVE_ARCHIVE" --clobber
+            gh release upload "$TAG" "$ARCHIVE" "$AAR_ARCHIVE" --clobber
           else
-            gh release create "$TAG" "$ARCHIVE" "$NATIVE_ARCHIVE" --target "${{ github.sha }}" --title "UnityPerfettoPackage $TAG" --generate-notes
+            gh release create "$TAG" "$ARCHIVE" "$AAR_ARCHIVE" --target "${{ github.sha }}" --title "UnityPerfettoPackage $TAG" --generate-notes
           fi

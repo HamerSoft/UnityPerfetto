@@ -24,4 +24,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "UnityPerfetto"
 include(":app")
+include(":perfetto-bindings")
  

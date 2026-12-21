@@ -31,12 +31,9 @@ for ABI in "${ABIS[@]}"; do
     exit 1
   fi
 
-  mkdir -p "$ROOT/UnityPerfettoPackage/Plugins/Android/libs/$ABI" \
-           "$ROOT/UnityPerfettoAndroid/perfetto-bindings/src/main/jniLibs/$ABI"
+  mkdir -p "$ROOT/UnityPerfettoPackage/Plugins/Android/libs/$ABI"
   PKG_SO="$ROOT/UnityPerfettoPackage/Plugins/Android/libs/$ABI/libunityperfetto.so"
-  JNI_SO="$ROOT/UnityPerfettoAndroid/perfetto-bindings/src/main/jniLibs/$ABI/libunityperfetto.so"
   cp -f "$SRC" "$PKG_SO"
-  cp -f "$SRC" "$JNI_SO"
 
   # NDK's Release toolchain keeps DWARF by default; strip debug info only so
   # exported dynamic symbols remain available to P/Invoke and JNI.
@@ -48,10 +45,10 @@ for ABI in "${ABIS[@]}"; do
     fi
   done
   if [[ -n "$STRIP" ]]; then
-    "$STRIP" --strip-debug "$PKG_SO" "$JNI_SO"
+    "$STRIP" --strip-debug "$PKG_SO"
   else
     echo "WARNING: llvm-strip not found; shipping unstripped libraries" >&2
   fi
 
-  echo "copied $ABI -> package + android jniLibs"
+  echo "copied $ABI -> package"
 done

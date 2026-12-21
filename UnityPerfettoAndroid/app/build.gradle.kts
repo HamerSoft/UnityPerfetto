@@ -40,6 +40,7 @@ android {
 }
 
 dependencies {
+    implementation(project(":perfetto-bindings"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

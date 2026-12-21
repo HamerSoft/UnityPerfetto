@@ -20,6 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
@@ -34,11 +40,15 @@ jobs:
       - name: Verify native libs
         run: ./native/verify.sh
 
-      - name: Upload native libs
+      - name: Build Perfetto bindings AAR
+        working-directory: UnityPerfettoAndroid
+        run: ./gradlew :perfetto-bindings:assembleRelease
+
+      - name: Upload native artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: native-libs
+          name: native-artifacts
           path: |
             UnityPerfettoPackage/Plugins/Android/libs
-            UnityPerfettoAndroid/perfetto-bindings/src/main/jniLibs
+            UnityPerfettoAndroid/perfetto-bindings/build/outputs/aar/perfetto-bindings-release.aar
           retention-days: 14
