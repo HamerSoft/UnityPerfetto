@@ -7,5 +7,8 @@
 # Native build outputs (prebuilt .so copies are committed under plugin dirs).
 native/build/
 
+# Local Android APK builds produced by UnityPerfettoMono's APK build menu/batch entrypoint.
+/Builds/
+
 # Superpowers local skill/workspace artifacts.
 .superpowers/
