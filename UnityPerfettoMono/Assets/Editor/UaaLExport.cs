@@ -30,6 +30,7 @@ namespace Hamersoft.UnityPerfetto.Editor
         // Application.dataPath = <repo>/UnityPerfettoMono/Assets
         private const string DefaultExportPath = "../../UnityPerfettoAndroid/unityLibraryExport";
         private const string BuildProfileAssetPath = "Assets/Settings/Build Profiles/AndroidUaaL.asset";
+        private const string ApkBuildProfileAssetPath = "Assets/Settings/Build Profiles/AndroidApk.asset";
 
         [MenuItem("UnityPerfetto/UaaL/Export Android Gradle Project")]
         public static void ExportMenu()
@@ -37,10 +38,22 @@ namespace Hamersoft.UnityPerfetto.Editor
             ExportTo(GetExportPath());
         }
 
+        [MenuItem("UnityPerfetto/Android/Build APK (Dev)")]
+        public static void BuildApkMenu()
+        {
+            BuildApk(GetApkPath());
+        }
+
         [MenuItem("UnityPerfetto/UaaL/Create Android UaaL Build Profile")]
         public static void CreateBuildProfileMenu()
         {
             CreateOrUpdateBuildProfile();
+        }
+
+        [MenuItem("UnityPerfetto/Android/Create Android APK Build Profile")]
+        public static void CreateApkBuildProfileMenu()
+        {
+            CreateOrUpdateApkBuildProfile();
         }
 
         public static void CreateOrUpdateBuildProfile()
@@ -64,6 +77,27 @@ namespace Hamersoft.UnityPerfetto.Editor
             Debug.Log("[UnityPerfetto] Android UaaL build profile ready: " + BuildProfileAssetPath);
         }
 
+        public static void CreateOrUpdateApkBuildProfile()
+        {
+            Directory.CreateDirectory("Assets/Settings/Build Profiles");
+
+            var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(ApkBuildProfileAssetPath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<BuildProfile>();
+                AssetDatabase.CreateAsset(profile, ApkBuildProfileAssetPath);
+            }
+
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+            EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+
+            EditorUtility.SetDirty(profile);
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Selection.activeObject = profile;
+            Debug.Log("[UnityPerfetto] Android APK build profile ready: " + ApkBuildProfileAssetPath);
+        }
+
         // Batchmode entrypoint.
         public static void ExportBatch()
         {
@@ -76,6 +110,75 @@ namespace Hamersoft.UnityPerfetto.Editor
             {
                 Debug.LogError("[UnityPerfetto] UaaL export failed: " + ex);
                 EditorApplication.Exit(1);
+            }
+        }
+
+        // Batchmode entrypoint for regular APK build.
+        public static void BuildApkBatch()
+        {
+            try
+            {
+                BuildApk(GetApkPath());
+                EditorApplication.Exit(0);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError("[UnityPerfetto] APK build failed: " + ex);
+                EditorApplication.Exit(1);
+            }
+        }
+
+        public static string GetApkPath()
+        {
+            var args = Environment.GetCommandLineArgs();
+            for (int i = 0; i < args.Length - 1; i++)
+            {
+                if (string.Equals(args[i], "-apkPath", StringComparison.OrdinalIgnoreCase))
+                    return Path.GetFullPath(args[i + 1]);
+            }
+
+            var env = Environment.GetEnvironmentVariable("UNITYPERFETTO_APK_PATH");
+            if (!string.IsNullOrEmpty(env)) return Path.GetFullPath(env);
+
+            return Path.GetFullPath(Path.Combine(Application.dataPath, "../../Builds/Android/UnityPerfettoMono.apk"));
+        }
+
+        public static void BuildApk(string apkPath)
+        {
+            if (string.IsNullOrEmpty(apkPath))
+                throw new ArgumentException("apkPath is required", nameof(apkPath));
+
+            apkPath = Path.GetFullPath(apkPath);
+            var dir = Path.GetDirectoryName(apkPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildTargetGroup.Android, BuildTarget.Android);
+            EditorUserBuildSettings.exportAsGoogleAndroidProject = false;
+            EditorUserBuildSettings.development = true;
+
+            var scenes = GetEnabledScenes();
+            if (scenes.Length == 0)
+                throw new InvalidOperationException("No enabled scenes in Build Settings. Add at least one enabled scene.");
+
+            var options = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = apkPath,
+                target = BuildTarget.Android,
+                targetGroup = BuildTargetGroup.Android,
+                options = BuildOptions.Development,
+            };
+
+            Debug.Log("[UnityPerfetto] Building Android APK to: " + apkPath);
+            Debug.Log("[UnityPerfetto] Scenes: " + string.Join(", ", scenes));
+
+            var report = BuildPipeline.BuildPlayer(options);
+            var summary = report.summary;
+            Debug.Log($"[UnityPerfetto] APK build result: {summary.result} (errors={summary.totalErrors}, warnings={summary.totalWarnings}, time={summary.totalTime}, output={summary.outputPath})");
+
+            if (summary.result != BuildResult.Succeeded)
+            {
+                throw new Exception($"Unity Android APK build failed: {summary.result} ({summary.totalErrors} errors).");
             }
         }
 
