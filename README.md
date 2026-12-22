@@ -36,6 +36,26 @@ or cloned anywhere without editing the manifests.
 Use `unity open <project-path>` from the new Unity CLI to open a project with
 its pinned editor version.
 
+## Android bindings / AAR
+
+- Native source of truth: `native/` (C API + vendored Perfetto C SDK). Rebuild/copy Android libs with `./native/build_android.sh` (requires `ANDROID_NDK_HOME`).
+- Unity package ships prebuilt `libunityperfetto.so` for `arm64-v8a`, `armeabi-v7a`, `x86_64` under `UnityPerfettoPackage/Plugins/Android/libs/`.
+- Android/Kotlin host bindings: `UnityPerfettoAndroid/perfetto-bindings` (`com.hamersoft.unityperfetto.Perfetto`). The host app depends on it via `implementation(project(":perfetto-bindings"))`; build with `cd UnityPerfettoAndroid && ./gradlew :perfetto-bindings:assembleDebug`.
+
+### Cross-boundary async span (Android host -> Unity, UaaL)
+
+1. Android host starts a span and gets a cookie (`category|trackId`):
+   ```kotlin
+   val cookie = Perfetto.beginAsync("android", "host_to_unity")
+   UnityPlayer.UnitySendMessage("PerfettoCrossBoundary", "EndAsyncSlice", cookie)
+   ```
+2. Unity ends the same span using the cookie:
+   ```csharp
+   public void EndAsyncSlice(string cookie) { Perfetto.EndAsync(cookie); }
+   ```
+
+Both sides share the same native library in one process, so the numeric track id matches. See `UnityPerfettoPackage/README.md` and `UnityPerfettoPackage/Samples~/Example/` for the full example.
+
 ## CI
 
 GameCI package tests run on Unity 6000.4.11f1 only (Unity 7 is excluded until GameCI supports it).

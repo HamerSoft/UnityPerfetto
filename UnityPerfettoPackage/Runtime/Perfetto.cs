@@ -247,12 +247,63 @@ namespace Hamersoft.UnityPerfetto
 #endif
         }
 
+        /// <summary>
+        /// Begins an async span and returns a cookie that can be passed across boundaries
+        /// (e.g. Android host -> Unity via UnitySendMessage) and ended with EndAsync(cookie).
+        /// </summary>
+        public static string BeginAsync(string category, string name)
+        {
+            var trackId = NextFlowId();
+            BeginAsync(category, name, trackId);
+            return EncodeAsyncCookie(category, trackId);
+        }
+
         public static void EndAsync(string category, ulong trackId)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
             try { Native.up_async_end(category ?? string.Empty, trackId); }
             catch (DllNotFoundException) { }
             catch (EntryPointNotFoundException) { }
+#endif
+        }
+
+        /// <summary>
+        /// Ends an async span from a cookie produced by EncodeAsyncCookie / Android host.
+        /// Safe no-op when the cookie is malformed.
+        /// </summary>
+        public static bool EndAsync(string cookie)
+        {
+            if (!TryParseAsyncCookie(cookie, out var category, out var trackId)) return false;
+            EndAsync(category, trackId);
+            return true;
+        }
+
+        /// <summary>
+        /// Encodes an async span cookie for cross-boundary handoff (e.g. Android host -> Unity via SendMessage).
+        /// Format: "category|trackId".
+        /// </summary>
+        public static string EncodeAsyncCookie(string category, ulong trackId)
+        {
+            return (category ?? string.Empty) + "|" + trackId.ToString();
+        }
+
+        /// <summary>
+        /// Parses an async span cookie produced by EncodeAsyncCookie / the Android bindings.
+        /// Returns false when the cookie is malformed.
+        /// </summary>
+        public static bool TryParseAsyncCookie(string cookie, out string category, out ulong trackId)
+        {
+            category = null;
+            trackId = 0;
+            if (string.IsNullOrEmpty(cookie)) return false;
+            int sep = cookie.LastIndexOf('|');
+            if (sep <= 0 || sep >= cookie.Length - 1) return false;
+            category = cookie.Substring(0, sep);
+            var idPart = cookie.Substring(sep + 1);
+#if NETSTANDARD2_1 || NETSTANDARD2_1_OR_GREATER || UNITY_2021_1_OR_NEWER
+            return ulong.TryParse(idPart, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out trackId) && trackId != 0;
+#else
+            return ulong.TryParse(idPart, out trackId) && trackId != 0;
 #endif
         }
 

@@ -54,6 +54,34 @@ object Perfetto {
         nativeEndAsync(category, trackId)
     }
 
+    /**
+     * Encodes an async span cookie for cross-boundary handoff (e.g. Android host -> Unity via UnityPlayer.UnitySendMessage).
+     * Format: "category|trackId".
+     */
+    fun encodeAsyncCookie(category: String, trackId: Long): String = PerfettoCookie.encode(category, trackId)
+
+    /** Parses a cookie produced by [encodeAsyncCookie]. Returns null when malformed. */
+    fun parseAsyncCookie(cookie: String?): PerfettoAsyncCookie? = PerfettoCookie.parse(cookie)
+
+    /**
+     * Begins an async span and returns a cookie that can be passed to Unity (UnitySendMessage) and ended with Perfetto.EndAsync(cookie).
+     */
+    fun beginAsync(category: String, name: String): String {
+        val trackId = nextFlowId()
+        beginAsync(category, name, trackId)
+        return encodeAsyncCookie(category, trackId)
+    }
+
+    /**
+     * Ends an async span from a cookie produced by [encodeAsyncCookie].
+     * Returns false when the cookie is malformed.
+     */
+    fun endAsync(cookie: String?): Boolean {
+        val parsed = parseAsyncCookie(cookie) ?: return false
+        endAsync(parsed.category, parsed.trackId)
+        return true
+    }
+
     fun nextFlowId(): Long = nativeNextFlowId()
 
     fun setThreadName(name: String) {

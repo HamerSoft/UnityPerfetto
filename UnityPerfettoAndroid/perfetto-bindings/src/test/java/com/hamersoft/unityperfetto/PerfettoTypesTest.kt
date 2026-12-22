@@ -27,4 +27,29 @@ class PerfettoTypesTest {
     fun status_from_rejects_unknown_value() {
         Status.from(99)
     }
+
+    @Test
+    fun asyncCookie_encodeParse_roundTrips() {
+        val cookie = PerfettoCookie.encode("android", 42L)
+        assertEquals("android|42", cookie)
+
+        val parsed = PerfettoCookie.parse(cookie)
+        assertEquals("android", parsed?.category)
+        assertEquals(42L, parsed?.trackId)
+
+        val parsed2 = PerfettoCookie.parse("unity|7")
+        assertEquals("unity", parsed2?.category)
+        assertEquals(7L, parsed2?.trackId)
+    }
+
+    @Test
+    fun asyncCookie_parse_rejectsMalformed() {
+        assertEquals(null, PerfettoCookie.parse(null))
+        assertEquals(null, PerfettoCookie.parse(""))
+        assertEquals(null, PerfettoCookie.parse("android"))
+        assertEquals(null, PerfettoCookie.parse("|42"))
+        assertEquals(null, PerfettoCookie.parse("android|"))
+        assertEquals(null, PerfettoCookie.parse("android|notanumber"))
+        assertEquals(null, PerfettoCookie.parse("android|0"))
+    }
 }

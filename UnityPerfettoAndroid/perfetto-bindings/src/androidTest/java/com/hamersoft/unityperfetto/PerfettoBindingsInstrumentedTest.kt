@@ -70,6 +70,34 @@ class PerfettoBindingsInstrumentedTest {
     }
 
     @Test
+    fun crossBoundaryCookie_hostBegin_unityStyleEnd_roundTripsInTrace() {
+        // Simulates the UaaL handoff: Android host begins an async span, passes the cookie to Unity
+        // (UnityPlayer.UnitySendMessage target method arg), and Unity ends it by parsing the cookie.
+        assertEquals(Status.OK, Perfetto.init(Backend.IN_PROCESS))
+        assertEquals(Status.OK, Perfetto.startSession())
+
+        val cookie = Perfetto.beginAsync("android", "host_to_unity.cookie")
+        val parsed = Perfetto.parseAsyncCookie(cookie)
+        assertNotNull("cookie should parse", parsed)
+
+        // Unity-side end: parse cookie and end the same track id/category.
+        Perfetto.endAsync(parsed!!.category, parsed.trackId)
+
+        val trace = Perfetto.stopSession()
+        assertNotNull(trace)
+        val text = String(trace!!, Charsets.ISO_8859_1)
+        assertTrue(text.contains("host_to_unity.cookie"))
+    }
+
+    @Test
+    fun malformedCookie_isSafeNoOp() {
+        // Defensive: Unity-side receiver should ignore bad cookies rather than crash/mismatch.
+        assertNull(Perfetto.parseAsyncCookie("bad-cookie"))
+        assertNull(Perfetto.parseAsyncCookie("android|"))
+        assertNull(Perfetto.parseAsyncCookie("|1"))
+    }
+
+    @Test
     fun stopWithoutSession_isSafeAndReportsNoSession() {
         assertEquals(Status.OK, Perfetto.init(Backend.IN_PROCESS))
         assertTrue(Perfetto.isInitialized())
