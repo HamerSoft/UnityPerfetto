@@ -3,6 +3,15 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val unityLibraryDirProp = providers.gradleProperty("unityLibraryDir").orNull?.let { rootProject.file(it) }
+val unityLibraryDir = when {
+    unityLibraryDirProp != null && unityLibraryDirProp.isDirectory -> unityLibraryDirProp
+    rootProject.file("unityLibraryExport/unityLibrary").isDirectory -> rootProject.file("unityLibraryExport/unityLibrary")
+    rootProject.file("unityLibraryExport").isDirectory -> rootProject.file("unityLibraryExport")
+    else -> rootProject.file("unityLibraryExport/unityLibrary")
+}
+val hasUnityLibrary = unityLibraryDir.isDirectory
+
 android {
     namespace = "com.hamersoft.unityperfetto"
     compileSdk {
@@ -13,7 +22,8 @@ android {
 
     defaultConfig {
         applicationId = "com.hamersoft.unityperfetto"
-        minSdk = 24
+        // Unity export (6000.4.x) requires minSdk 25; bump when UaaL is integrated.
+        minSdk = if (hasUnityLibrary) 25 else 24
         targetSdk = 36
         versionCode = 1
         versionName = "1.0"
@@ -41,6 +51,9 @@ android {
 
 dependencies {
     implementation(project(":perfetto-bindings"))
+    if (hasUnityLibrary) {
+        implementation(project(":unityLibrary"))
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

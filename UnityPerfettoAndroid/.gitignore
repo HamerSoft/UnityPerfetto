@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Unity as a Library export (generated)
+/unityLibrary/
+/unityLibraryExport/
