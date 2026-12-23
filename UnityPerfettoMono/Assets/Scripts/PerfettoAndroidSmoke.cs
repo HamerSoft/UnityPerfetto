@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityEngine;
+using UnityEngine.Profiling;
 
 namespace Hamersoft.UnityPerfetto.Smoke
 {
@@ -18,6 +19,10 @@ namespace Hamersoft.UnityPerfetto.Smoke
         private string _status = "Idle";
         private string _lastTracePath;
         private int _markerCount;
+        private float _fps;
+        private float _frameMs;
+        private long _heapBytes;
+        private long _gcBytes;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
@@ -70,16 +75,28 @@ namespace Hamersoft.UnityPerfetto.Smoke
             }
         }
 
+        private void Update()
+        {
+            _frameMs = Time.deltaTime * 1000f;
+            _fps = Time.deltaTime > 0f ? 1f / Time.deltaTime : 0f;
+            _heapBytes = Profiler.GetMonoUsedSizeLong();
+            _gcBytes = GC.GetTotalMemory(false);
+        }
+
         private void EmitMarker()
         {
             _markerCount++;
             var name = $"button_press.{_markerCount}";
 
-            // Visible event in trace: instant marker + small slice + counter.
+            // Visible event in trace: instant marker + small slice + counters.
             Perfetto.Instant("unity", name);
             Perfetto.SetCounter("unity", "smoke.button_presses", _markerCount);
             Perfetto.BeginSlice("unity", "smoke.button_press");
             Perfetto.EndSlice("unity");
+            Perfetto.SetCounter("unity", "smoke.fps", _fps);
+            Perfetto.SetCounter("unity", "smoke.frame_ms", _frameMs);
+            Perfetto.SetCounter("unity", "smoke.mono_heap_bytes", _heapBytes);
+            Perfetto.SetCounter("unity", "smoke.gc_bytes", _gcBytes);
 
             _status = $"Marker emitted: {name} (sessionActive={_sessionActive}, initialized={Perfetto.IsInitialized})";
             Debug.Log($"[UnityPerfetto] {_status}");
@@ -149,6 +166,28 @@ namespace Hamersoft.UnityPerfetto.Smoke
             GUILayout.Label("Initialized: " + Perfetto.IsInitialized + "  SessionActive: " + _sessionActive);
             GUILayout.Label("Markers: " + _markerCount);
             GUILayout.Label("Last trace: " + (_lastTracePath ?? "(none)"));
+            GUILayout.Space(6);
+
+            GUILayout.Label("Runtime metrics");
+            GUILayout.Label($"FPS: {_fps:F1}   Frame: {_frameMs:F2} ms");
+            GUILayout.Label($"Mono heap: {_heapBytes / (1024.0 * 1024.0):F2} MB   GC: {_gcBytes / (1024.0 * 1024.0):F2} MB");
+
+            GUILayout.Space(6);
+            GUILayout.Label("Cross-boundary validation (host -> Unity)");
+            var cb = PerfettoCrossBoundaryReceiver.Last;
+            if (cb.SampleCount == 0)
+            {
+                GUILayout.Label("Waiting for host UnitySendMessage...");
+            }
+            else
+            {
+                GUILayout.Label($"Last latency: {cb.LatencyUs / 1000.0:F2} ms ({cb.LatencyUs} us)");
+                GUILayout.Label($"Detection work: {cb.WorkUs / 1000.0:F3} ms   Span ended: {cb.Ended}");
+                GUILayout.Label($"Span: {cb.SpanName}   cookie: {cb.Cookie}");
+                GUILayout.Label($"Samples: {cb.SampleCount}   avg: {PerfettoCrossBoundaryReceiver.AverageLatencyMs:F2} ms" +
+                                $"   min: {PerfettoCrossBoundaryReceiver.MinLatencyMs:F2} ms" +
+                                $"   max: {PerfettoCrossBoundaryReceiver.MaxLatencyMs:F2} ms");
+            }
             GUILayout.Space(8);
 
             if (GUILayout.Button("Emit Marker (Perfetto.Instant)", GUILayout.Height(60)))

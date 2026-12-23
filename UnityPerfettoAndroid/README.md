@@ -53,6 +53,23 @@ Manual override:
 ./gradlew :app:assembleDebug -PunityLibraryDir=/absolute/path/to/unityLibrary
 ```
 
+### 3. On-device cross-boundary validation UI
+
+With the UaaL export present, `MainActivity` shows a **Cross-Boundary Validation** card:
+
+- **Run Full UaaL Cross-Boundary Smoke (3 samples)** starts the trace, launches Unity, sends 3 `Perfetto.beginAsync` cookies via `UnityPlayer.UnitySendMessage("PerfettoCrossBoundary", "CrossBoundaryMarker", "category|trackId|sentMonotonicNs|spanName")`, saves the `.pftrace`, and returns to the host UI.
+- **Measure Cross-Boundary Latency** sends a single cookie (retrying until Unity is loaded) and displays the result.
+
+Unity's `PerfettoCrossBoundaryReceiver` compares the host `System.nanoTime()` timestamp with its monotonic clock on receipt, ends the async span, and reports metrics back to `UaaLMetrics` (via `AndroidJavaClass`):
+
+- Host-press -> Unity-detected latency (last, avg, min, max in ms/us)
+- Unity detection work time
+- Async span name + cookie + `EndAsync` result
+- FPS, frame time, Mono heap, GC total memory
+- Saved trace path/status/size and Perfetto `lastError`
+
+The same latency, runtime metrics, and host send time are recorded as Perfetto counters (`uual.cross_boundary_latency_us`, `uual.work_us`, `uual.fps`, `uual.frame_ms`, `uual.mono_heap_bytes`, `uual.gc_bytes`, `uual.host_send_us`) alongside the `uual.host_to_unity` async slice. The standalone Unity APK (`PerfettoAndroidSmoke`) also displays runtime and cross-boundary metrics in its `OnGUI` and records `smoke.*` counters.
+
 ### Notes
 
 - The Unity export directory (`unityLibraryExport/`) is gitignored; generate it locally.
