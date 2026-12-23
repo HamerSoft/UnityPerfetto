@@ -24,6 +24,14 @@ namespace Hamersoft.UnityPerfetto.Smoke
         private long _heapBytes;
         private long _gcBytes;
 
+        private float _uiScale;
+        private Vector2 _scroll;
+        private GUIStyle _titleStyle;
+        private GUIStyle _sectionStyle;
+        private GUIStyle _labelStyle;
+        private GUIStyle _highlightStyle;
+        private GUIStyle _buttonStyle;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
         {
@@ -155,56 +163,99 @@ namespace Hamersoft.UnityPerfetto.Smoke
             }
         }
 
+        private void EnsureStyles()
+        {
+            // Unity's default IMGUI font (~13px) is too small on high-DPI phones.
+            var scale = Mathf.Clamp(Screen.dpi / 160f, 1.5f, 3.2f);
+            if (_labelStyle != null && Mathf.Approximately(scale, _uiScale)) return;
+            _uiScale = scale;
+
+            var pad = Mathf.RoundToInt(6 * scale);
+            _titleStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = Mathf.RoundToInt(20 * scale),
+                fontStyle = FontStyle.Bold,
+                wordWrap = true,
+                margin = new RectOffset(0, 0, 0, pad),
+            };
+            _sectionStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = Mathf.RoundToInt(16 * scale),
+                fontStyle = FontStyle.Bold,
+                wordWrap = true,
+                margin = new RectOffset(0, 0, pad * 2, pad / 2),
+            };
+            _labelStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = Mathf.RoundToInt(14 * scale),
+                wordWrap = true,
+                margin = new RectOffset(0, 0, pad / 3, pad / 3),
+            };
+            _highlightStyle = new GUIStyle(_labelStyle)
+            {
+                fontStyle = FontStyle.Bold,
+            };
+            _highlightStyle.normal.textColor = new Color(0.6f, 1f, 0.6f);
+            _buttonStyle = new GUIStyle(GUI.skin.button)
+            {
+                fontSize = Mathf.RoundToInt(16 * scale),
+                fontStyle = FontStyle.Bold,
+                wordWrap = true,
+                padding = new RectOffset(pad, pad, pad, pad),
+                margin = new RectOffset(0, 0, pad / 2, pad / 2),
+            };
+        }
+
         private void OnGUI()
         {
-            const int margin = 20;
-            var width = Math.Min(Screen.width - margin * 2, 720);
-            var rect = new Rect(margin, margin, width, Screen.height - margin * 2);
+            EnsureStyles();
+
+            var margin = 16 * _uiScale;
+            var rect = new Rect(margin, margin, Screen.width - margin * 2, Screen.height - margin * 2);
+            var buttonHeight = 46 * _uiScale;
             GUILayout.BeginArea(rect, GUI.skin.box);
-            GUILayout.Label("UnityPerfetto Android Smoke");
-            GUILayout.Label("Status: " + _status);
-            GUILayout.Label("Initialized: " + Perfetto.IsInitialized + "  SessionActive: " + _sessionActive);
-            GUILayout.Label("Markers: " + _markerCount);
-            GUILayout.Label("Last trace: " + (_lastTracePath ?? "(none)"));
-            GUILayout.Space(6);
+            _scroll = GUILayout.BeginScrollView(_scroll);
+            GUILayout.Label("UnityPerfetto Android Smoke", _titleStyle);
+            GUILayout.Label("Status: " + _status, _labelStyle);
+            GUILayout.Label($"Initialized: {Perfetto.IsInitialized}   SessionActive: {_sessionActive}", _labelStyle);
+            GUILayout.Label("Markers: " + _markerCount, _labelStyle);
+            GUILayout.Label("Last trace: " + (_lastTracePath ?? "(none)"), _labelStyle);
 
-            GUILayout.Label("Runtime metrics");
-            GUILayout.Label($"FPS: {_fps:F1}   Frame: {_frameMs:F2} ms");
-            GUILayout.Label($"Mono heap: {_heapBytes / (1024.0 * 1024.0):F2} MB   GC: {_gcBytes / (1024.0 * 1024.0):F2} MB");
+            GUILayout.Label("Runtime metrics", _sectionStyle);
+            GUILayout.Label($"FPS: {_fps:F1}   Frame: {_frameMs:F2} ms", _labelStyle);
+            GUILayout.Label($"Mono heap: {_heapBytes / (1024.0 * 1024.0):F2} MB   GC: {_gcBytes / (1024.0 * 1024.0):F2} MB", _labelStyle);
 
-            GUILayout.Space(6);
-            GUILayout.Label("Cross-boundary validation (host -> Unity)");
+            GUILayout.Label("Cross-boundary validation (host -> Unity)", _sectionStyle);
             var cb = PerfettoCrossBoundaryReceiver.Last;
             if (cb.SampleCount == 0)
             {
-                GUILayout.Label("Waiting for host UnitySendMessage...");
+                GUILayout.Label("Waiting for host UnitySendMessage...", _labelStyle);
             }
             else
             {
-                GUILayout.Label($"Last latency: {cb.LatencyUs / 1000.0:F2} ms ({cb.LatencyUs} us)");
-                GUILayout.Label($"Detection work: {cb.WorkUs / 1000.0:F3} ms   Span ended: {cb.Ended}");
-                GUILayout.Label($"Span: {cb.SpanName}   cookie: {cb.Cookie}");
+                GUILayout.Label($"Last latency: {cb.LatencyUs / 1000.0:F2} ms ({cb.LatencyUs} us)", _highlightStyle);
+                GUILayout.Label($"Detection work: {cb.WorkUs / 1000.0:F3} ms   Span ended: {cb.Ended}", _labelStyle);
+                GUILayout.Label($"Span: {cb.SpanName}   cookie: {cb.Cookie}", _labelStyle);
                 GUILayout.Label($"Samples: {cb.SampleCount}   avg: {PerfettoCrossBoundaryReceiver.AverageLatencyMs:F2} ms" +
                                 $"   min: {PerfettoCrossBoundaryReceiver.MinLatencyMs:F2} ms" +
-                                $"   max: {PerfettoCrossBoundaryReceiver.MaxLatencyMs:F2} ms");
+                                $"   max: {PerfettoCrossBoundaryReceiver.MaxLatencyMs:F2} ms", _labelStyle);
             }
-            GUILayout.Space(8);
+            GUILayout.Space(8 * _uiScale);
 
-            if (GUILayout.Button("Emit Marker (Perfetto.Instant)", GUILayout.Height(60)))
+            if (GUILayout.Button("Emit Marker (Perfetto.Instant)", _buttonStyle, GUILayout.Height(buttonHeight)))
             {
                 EmitMarker();
             }
 
-            GUILayout.Space(6);
-
-            if (GUILayout.Button(_sessionActive ? "Stop & Save Trace" : "Start Session", GUILayout.Height(50)))
+            if (GUILayout.Button(_sessionActive ? "Stop & Save Trace" : "Start Session", _buttonStyle, GUILayout.Height(buttonHeight)))
             {
                 if (_sessionActive) TryStopAndSave(auto: false);
                 else TryStartSession();
             }
 
-            GUILayout.Space(6);
-            GUILayout.Label("Trace path is under Application.persistentDataPath. Pull with adb after Stop & Save.");
+            GUILayout.Space(6 * _uiScale);
+            GUILayout.Label("Trace path is under Application.persistentDataPath. Pull with adb after Stop & Save.", _labelStyle);
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
     }
