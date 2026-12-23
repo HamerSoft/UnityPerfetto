@@ -26,6 +26,16 @@ if(ANDROID)
   find_library(log-lib log)
   find_library(android-lib android)
   target_link_libraries(unityperfetto PRIVATE ${log-lib} ${android-lib})
+
+  # Android 15+ (16 KB page size) requires 64-bit shared libraries to have
+  # ELF LOAD segments aligned to 16 KB, otherwise the system shows a warning
+  # dialog and refuses to load the app on 16 KB devices.
+  if(CMAKE_ANDROID_ARCH_ABI STREQUAL "arm64-v8a" OR CMAKE_ANDROID_ARCH_ABI STREQUAL "x86_64")
+    target_link_options(unityperfetto PRIVATE
+      "-Wl,-z,max-page-size=16384"
+      "-Wl,-z,common-page-size=16384"
+    )
+  endif()
 endif()
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")

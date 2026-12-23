@@ -22,10 +22,19 @@ namespace Hamersoft.UnityPerfetto.Smoke
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Bootstrap()
         {
-            if (FindObjectOfType<PerfettoAndroidSmoke>() != null) return;
-            var go = new GameObject("PerfettoSmoke");
-            DontDestroyOnLoad(go);
-            go.AddComponent<PerfettoAndroidSmoke>();
+            if (FindObjectOfType<PerfettoAndroidSmoke>() == null)
+            {
+                var go = new GameObject("PerfettoSmoke");
+                DontDestroyOnLoad(go);
+                go.AddComponent<PerfettoAndroidSmoke>();
+            }
+
+            if (GameObject.Find("PerfettoCrossBoundary") == null)
+            {
+                var receiver = new GameObject("PerfettoCrossBoundary");
+                DontDestroyOnLoad(receiver);
+                receiver.AddComponent<PerfettoCrossBoundaryReceiver>();
+            }
         }
 
         private void Awake()
@@ -47,7 +56,8 @@ namespace Hamersoft.UnityPerfetto.Smoke
             {
                 var init = Perfetto.Init(PerfettoBackend.InProcess);
                 var start = Perfetto.StartSession();
-                _sessionActive = start == PerfettoStatus.Ok;
+                // In UaaL mode the host may have already started the shared in-process session.
+                _sessionActive = start == PerfettoStatus.Ok || start == PerfettoStatus.InvalidArgument;
                 _status = $"Init={init} Start={start} Initialized={Perfetto.IsInitialized} LastError={Perfetto.LastError}";
                 Debug.Log($"[UnityPerfetto] {_status}");
                 Perfetto.Instant("unity", "smoke.app_start");

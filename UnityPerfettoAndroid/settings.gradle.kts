@@ -53,6 +53,23 @@ if (unityLibraryDir.isDirectory) {
         include(":unityLibrary:xrmanifest.androidlib")
     }
     println("[UnityPerfetto] Including Unity as a Library from: ${unityLibraryDir.absolutePath}")
+
+    // Unity's exported build.gradle reads unity.* properties (SDK/NDK paths, abiFilters,
+    // streaming assets, etc.) from its own gradle.properties. Forward them as root project
+    // extra properties so the host build does not duplicate machine-specific paths.
+    val unityExportProps = unityLibraryDir.parentFile.resolve("gradle.properties")
+    if (unityExportProps.isFile) {
+        gradle.projectsLoaded {
+            unityExportProps.forEachLine { line ->
+                val trimmed = line.trim()
+                if (trimmed.isEmpty() || trimmed.startsWith("#")) return@forEachLine
+                val idx = trimmed.indexOf('=')
+                if (idx > 0) {
+                    rootProject.extra[trimmed.substring(0, idx).trim()] = trimmed.substring(idx + 1).trim()
+                }
+            }
+        }
+    }
 } else {
     println("[UnityPerfetto] unityLibrary not found at ${unityLibraryDir.absolutePath} (skipping UaaL integration). Export from UnityPerfettoMono via UnityPerfetto/UaaL/Export Android Gradle Project.")
 }

@@ -15,9 +15,7 @@ val hasUnityLibrary = unityLibraryDir.isDirectory
 android {
     namespace = "com.hamersoft.unityperfetto"
     compileSdk {
-        version = release(36) {
-            minorApiLevel = 1
-        }
+        version = release(37)
     }
 
     defaultConfig {
@@ -46,6 +44,11 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    packagingOptions {
+        // :unityLibrary (Unity plugin) and :perfetto-bindings build the same native core
+        // from native/; keep one copy in the host APK.
+        pickFirst("lib/**/libunityperfetto.so")
     }
 }
 
