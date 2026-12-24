@@ -3,7 +3,9 @@ plugins {
 }
 
 android {
-    namespace = "com.hamersoft.unityperfetto"
+    // Keep distinct from :app's namespace (AGP 9 rejects duplicate namespaces
+    // across modules), while the Kotlin package and JNI names stay unchanged.
+    namespace = "com.hamersoft.unityperfetto.bindings"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1

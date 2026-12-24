@@ -67,5 +67,41 @@ namespace Hamersoft.UnityPerfetto.Tests
             // bytes may be null off-Android
             Assert.That(bytes == null || bytes.Length >= 0, Is.True);
         }
+
+        [Test]
+        public void AsyncCookie_EncodeParse_RoundTrips()
+        {
+            const string category = "android";
+            const ulong trackId = 42UL;
+            var cookie = Perfetto.EncodeAsyncCookie(category, trackId);
+            Assert.That(cookie, Is.EqualTo("android|42"));
+
+            var ok = Perfetto.TryParseAsyncCookie(cookie, out var parsedCategory, out var parsedTrackId);
+            Assert.That(ok, Is.True);
+            Assert.That(parsedCategory, Is.EqualTo(category));
+            Assert.That(parsedTrackId, Is.EqualTo(trackId));
+        }
+
+        [Test]
+        public void AsyncCookie_Parse_RejectsMalformed()
+        {
+            Assert.That(Perfetto.TryParseAsyncCookie(null, out _, out _), Is.False);
+            Assert.That(Perfetto.TryParseAsyncCookie("", out _, out _), Is.False);
+            Assert.That(Perfetto.TryParseAsyncCookie("android", out _, out _), Is.False);
+            Assert.That(Perfetto.TryParseAsyncCookie("|42", out _, out _), Is.False);
+            Assert.That(Perfetto.TryParseAsyncCookie("android|", out _, out _), Is.False);
+            Assert.That(Perfetto.TryParseAsyncCookie("android|notanumber", out _, out _), Is.False);
+            Assert.That(Perfetto.TryParseAsyncCookie("android|0", out _, out _), Is.False);
+        }
+
+        [Test]
+        public void EndAsync_FromCookie_MalformedIsSafeNoOp()
+        {
+            Assert.DoesNotThrow(() =>
+            {
+                Assert.That(Perfetto.EndAsync("bad-cookie"), Is.False);
+                Assert.That(Perfetto.EndAsync("unity|123"), Is.True); // parse ok; native call is guarded no-op off-Android
+            });
+        }
     }
 }

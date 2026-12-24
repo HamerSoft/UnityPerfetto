@@ -94,3 +94,43 @@ Notes:
 - `StopSession`/`StopSessionToFile` return trace data only for `InProcess` sessions.
 - `NextFlowId()` returns a process-unique, monotonic, non-zero id (usable for cross-binding async
   spans).
+
+## Cross-boundary async span (Android host -> Unity, UaaL)
+
+For Unity-as-a-Library, the Android host can start an async span and hand a cookie to Unity via
+`UnityPlayer.UnitySendMessage`. Unity ends the same span using the cookie (same process, same
+native library, same numeric track id).
+
+**Android (Kotlin) host:**
+```kotlin
+import com.hamersoft.unityperfetto.Backend
+import com.hamersoft.unityperfetto.Perfetto
+import com.unity3d.player.UnityPlayer
+
+Perfetto.init(Backend.IN_PROCESS)
+Perfetto.startSession()
+
+val cookie = Perfetto.beginAsync("android", "host_to_unity") // returns "category|trackId"
+UnityPlayer.UnitySendMessage("PerfettoCrossBoundary", "EndAsyncSlice", cookie)
+```
+
+**Unity (C#) receiver (on a GameObject named `PerfettoCrossBoundary`):**
+```csharp
+using UnityEngine;
+using Hamersoft.UnityPerfetto;
+
+public class PerfettoCrossBoundaryReceiver : MonoBehaviour
+{
+    // Called via UnityPlayer.UnitySendMessage("PerfettoCrossBoundary", "EndAsyncSlice", cookie)
+    public void EndAsyncSlice(string cookie)
+    {
+        if (!Perfetto.EndAsync(cookie))
+            Debug.LogWarning($"[UnityPerfetto] Malformed async cookie: '{cookie}'");
+    }
+}
+```
+
+Notes:
+- Cookie format: `category|trackId` (e.g. `android|42`). You can also pass category/id separately.
+- `EndAsync(cookie)` returns `false` / is a safe no-op for malformed cookies.
+- A ready-to-copy receiver script is included in the package sample: `Samples~/Example/PerfettoCrossBoundaryReceiver.cs`.
