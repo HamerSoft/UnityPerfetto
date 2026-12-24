@@ -37,6 +37,11 @@ namespace Hamersoft.UnityPerfetto
             }
         }
 
+        internal static void SetLastError(string error)
+        {
+            _lastError = error ?? "ok";
+        }
+
         public static PerfettoStatus Init(PerfettoBackend backend)
         {
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -209,6 +214,14 @@ namespace Hamersoft.UnityPerfetto
         {
             BeginSlice(category, name);
             return new SliceScope(category);
+        }
+
+        /// <summary>
+        /// Begins a slice in the default category ("unity") and returns a scope that ends it.
+        /// </summary>
+        public static IDisposable ScopedSlice(string name)
+        {
+            return ScopedSlice(PerfettoMarker.DefaultCategory, name);
         }
 
         public static void Instant(string category, string name)
