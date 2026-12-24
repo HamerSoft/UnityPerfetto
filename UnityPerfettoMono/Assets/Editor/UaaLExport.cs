@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
+using UnityEditor.Build;
 using UnityEditor.Build.Profile;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
@@ -215,26 +217,39 @@ namespace Hamersoft.UnityPerfetto.Editor
             EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
             EditorUserBuildSettings.development = false;
 
-            var scenes = GetEnabledScenes();
-            if (scenes.Length == 0)
-                throw new InvalidOperationException("No enabled scenes in Build Settings. Add at least one enabled scene.");
+            var originalDefines = PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android);
+            var uaalDefines = AddDefine(AddDefine(originalDefines, "HAMERSOFT_PERFETTO"), "HAMERSOFT_PERFETTO_UAAL");
+            PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.Android, uaalDefines);
 
-            var options = new BuildPlayerOptions
+            var summary = default(BuildSummary);
+            try
             {
-                scenes = scenes,
-                locationPathName = exportPath,
-                target = BuildTarget.Android,
-                targetGroup = BuildTargetGroup.Android,
-                options = BuildOptions.None,
-            };
+                var scenes = GetEnabledScenes();
+                if (scenes.Length == 0)
+                    throw new InvalidOperationException("No enabled scenes in Build Settings. Add at least one enabled scene.");
 
-            Debug.Log("[UnityPerfetto] Exporting Android Gradle project (UaaL) to: " + exportPath);
-            Debug.Log("[UnityPerfetto] Scenes: " + string.Join(", ", scenes));
-            Debug.Log("[UnityPerfetto] exportAsGoogleAndroidProject=" + EditorUserBuildSettings.exportAsGoogleAndroidProject);
+                var options = new BuildPlayerOptions
+                {
+                    scenes = scenes,
+                    locationPathName = exportPath,
+                    target = BuildTarget.Android,
+                    targetGroup = BuildTargetGroup.Android,
+                    options = BuildOptions.None,
+                };
 
-            var report = BuildPipeline.BuildPlayer(options);
-            var summary = report.summary;
-            Debug.Log($"[UnityPerfetto] Export result: {summary.result} (errors={summary.totalErrors}, warnings={summary.totalWarnings}, time={summary.totalTime}, output={summary.outputPath})");
+                Debug.Log("[UnityPerfetto] Exporting Android Gradle project (UaaL) to: " + exportPath);
+                Debug.Log("[UnityPerfetto] Scenes: " + string.Join(", ", scenes));
+                Debug.Log("[UnityPerfetto] exportAsGoogleAndroidProject=" + EditorUserBuildSettings.exportAsGoogleAndroidProject);
+                Debug.Log("[UnityPerfetto] Android defines for UaaL export: " + uaalDefines);
+
+                var report = BuildPipeline.BuildPlayer(options);
+                summary = report.summary;
+                Debug.Log($"[UnityPerfetto] Export result: {summary.result} (errors={summary.totalErrors}, warnings={summary.totalWarnings}, time={summary.totalTime}, output={summary.outputPath})");
+            }
+            finally
+            {
+                PlayerSettings.SetScriptingDefineSymbols(NamedBuildTarget.Android, originalDefines);
+            }
 
             if (summary.result != BuildResult.Succeeded)
             {
@@ -260,6 +275,19 @@ namespace Hamersoft.UnityPerfetto.Editor
                 Debug.Log("[UnityPerfetto] UaaL export ready. unityLibrary module: " + unityLibrary);
                 Debug.Log("[UnityPerfetto] Android host will include it when present (UnityPerfettoAndroid/settings.gradle.kts). ");
             }
+        }
+
+        private static string AddDefine(string defines, string define)
+        {
+            var parts = (defines ?? string.Empty).Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries);
+            foreach (var part in parts)
+            {
+                if (string.Equals(part.Trim(), define, StringComparison.Ordinal))
+                    return defines;
+            }
+            var list = new List<string>(parts);
+            list.Add(define);
+            return string.Join(";", list);
         }
 
         private static string[] GetEnabledScenes()

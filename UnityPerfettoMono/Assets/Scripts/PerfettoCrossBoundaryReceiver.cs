@@ -1,3 +1,4 @@
+#if HAMERSOFT_PERFETTO_UAAL
 using System;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -145,3 +146,4 @@ namespace Hamersoft.UnityPerfetto.Smoke
         }
     }
 }
+#endif
