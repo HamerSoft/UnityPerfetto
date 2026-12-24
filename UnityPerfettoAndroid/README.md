@@ -15,6 +15,28 @@ cd UnityPerfettoAndroid
 ./gradlew :app:assembleDebug
 ```
 
+## Regular Android APK (Unity Build window / Build Profile, Unity 6 / UnityPerfettoMono)
+
+A plain Unity-built APK gets the same on-device Perfetto smoke example, without the Android host app or UaaL export.
+
+- Wiring is gated by the scripting define `HAMERSOFT_PERFETTO` (enabled by default for Android in `UnityPerfettoMono/ProjectSettings/ProjectSettings.asset`).
+- When the define is present, `Assets/Editor/PerfettoBuildProcessor.cs` (`IPreprocessBuildWithReport` / `IPostprocessBuildWithReport`) runs on every normal Android player build and checks the define, enabled scenes, and Android `libunityperfetto.so` plugin. The runtime `PerfettoAndroidSmoke` bootstrap (`RuntimeInitializeOnLoadMethod`) also compiles in.
+- The UaaL-only `PerfettoCrossBoundaryReceiver`, its "Cross-boundary validation (host -> Unity)" UI card, and host metric reporting are gated by `HAMERSOFT_PERFETTO_UAAL`. `UaaLExport.ExportTo` adds both defines only while exporting the Android Gradle project, then restores the project defines; regular APK builds do not include the receiver or dead host-SendMessage UI.
+- When `HAMERSOFT_PERFETTO` is absent, the processor and smoke scripts compile out, so nothing is wired up.
+- Open `UnityPerfettoMono`, select **File > Build Profiles > Android** (or Build Settings > Android), and press **Build** to an `.apk` path. No custom menu is needed.
+- Backup batch entrypoint: `Hamersoft.UnityPerfetto.Editor.UaaLExport.BuildApkBatch` (menu `UnityPerfetto/Android/Build APK (Dev)`), default output `Builds/Android/UnityPerfettoMono.apk`.
+
+On-device smoke:
+
+```bash
+adb install -r Builds/Android/UnityPerfettoMono.apk
+# Tap "Emit Marker (Perfetto.Instant)", then "Stop & Save Trace"
+adb shell ls /sdcard/Android/data/com.hamersoft.unityperfetto/files/*.pftrace
+adb pull /sdcard/Android/data/com.hamersoft.unityperfetto/files/unityperfetto-<timestamp>.pftrace
+```
+
+Note: the standalone APK and UaaL host app share the application id `com.hamersoft.unityperfetto`, so install one at a time on the same device.
+
 ## Unity as a Library (UaaL) integration (Unity 6 / UnityPerfettoMono)
 
 The host app can optionally include a Unity-exported `unityLibrary` module.
@@ -68,7 +90,7 @@ Unity's `PerfettoCrossBoundaryReceiver` compares the host `System.nanoTime()` ti
 - FPS, frame time, Mono heap, GC total memory
 - Saved trace path/status/size and Perfetto `lastError`
 
-The same latency, runtime metrics, and host send time are recorded as Perfetto counters (`uual.cross_boundary_latency_us`, `uual.work_us`, `uual.fps`, `uual.frame_ms`, `uual.mono_heap_bytes`, `uual.gc_bytes`, `uual.host_send_us`) alongside the `uual.host_to_unity` async slice. The standalone Unity APK (`PerfettoAndroidSmoke`) also displays runtime and cross-boundary metrics in its `OnGUI` and records `smoke.*` counters.
+The same latency, runtime metrics, and host send time are recorded as Perfetto counters (`uual.cross_boundary_latency_us`, `uual.work_us`, `uual.fps`, `uual.frame_ms`, `uual.mono_heap_bytes`, `uual.gc_bytes`, `uual.host_send_us`) alongside the `uual.host_to_unity` async slice. The standalone Unity APK (`PerfettoAndroidSmoke`) displays runtime metrics in its `OnGUI` and records `smoke.*` counters, but intentionally omits the host→Unity cross-boundary section because `UnitySendMessage` only applies to the embedded UaaL player.
 
 ### Notes
 

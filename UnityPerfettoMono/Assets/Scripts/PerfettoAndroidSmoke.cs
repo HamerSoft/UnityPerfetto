@@ -1,3 +1,4 @@
+#if HAMERSOFT_PERFETTO
 using System;
 using System.IO;
 using UnityEngine;
@@ -29,7 +30,9 @@ namespace Hamersoft.UnityPerfetto.Smoke
         private GUIStyle _titleStyle;
         private GUIStyle _sectionStyle;
         private GUIStyle _labelStyle;
+#if HAMERSOFT_PERFETTO_UAAL
         private GUIStyle _highlightStyle;
+#endif
         private GUIStyle _buttonStyle;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -42,12 +45,14 @@ namespace Hamersoft.UnityPerfetto.Smoke
                 go.AddComponent<PerfettoAndroidSmoke>();
             }
 
+#if HAMERSOFT_PERFETTO_UAAL
             if (GameObject.Find("PerfettoCrossBoundary") == null)
             {
                 var receiver = new GameObject("PerfettoCrossBoundary");
                 DontDestroyOnLoad(receiver);
                 receiver.AddComponent<PerfettoCrossBoundaryReceiver>();
             }
+#endif
         }
 
         private void Awake()
@@ -191,11 +196,13 @@ namespace Hamersoft.UnityPerfetto.Smoke
                 wordWrap = true,
                 margin = new RectOffset(0, 0, pad / 3, pad / 3),
             };
+#if HAMERSOFT_PERFETTO_UAAL
             _highlightStyle = new GUIStyle(_labelStyle)
             {
                 fontStyle = FontStyle.Bold,
             };
             _highlightStyle.normal.textColor = new Color(0.6f, 1f, 0.6f);
+#endif
             _buttonStyle = new GUIStyle(GUI.skin.button)
             {
                 fontSize = Mathf.RoundToInt(16 * scale),
@@ -225,6 +232,7 @@ namespace Hamersoft.UnityPerfetto.Smoke
             GUILayout.Label($"FPS: {_fps:F1}   Frame: {_frameMs:F2} ms", _labelStyle);
             GUILayout.Label($"Mono heap: {_heapBytes / (1024.0 * 1024.0):F2} MB   GC: {_gcBytes / (1024.0 * 1024.0):F2} MB", _labelStyle);
 
+#if HAMERSOFT_PERFETTO_UAAL
             GUILayout.Label("Cross-boundary validation (host -> Unity)", _sectionStyle);
             var cb = PerfettoCrossBoundaryReceiver.Last;
             if (cb.SampleCount == 0)
@@ -240,6 +248,7 @@ namespace Hamersoft.UnityPerfetto.Smoke
                                 $"   min: {PerfettoCrossBoundaryReceiver.MinLatencyMs:F2} ms" +
                                 $"   max: {PerfettoCrossBoundaryReceiver.MaxLatencyMs:F2} ms", _labelStyle);
             }
+#endif
             GUILayout.Space(8 * _uiScale);
 
             if (GUILayout.Button("Emit Marker (Perfetto.Instant)", _buttonStyle, GUILayout.Height(buttonHeight)))
@@ -260,3 +269,4 @@ namespace Hamersoft.UnityPerfetto.Smoke
         }
     }
 }
+#endif

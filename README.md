@@ -56,6 +56,10 @@ its pinned editor version.
 
 Both sides share the same native library in one process, so the numeric track id matches. See `UnityPerfettoPackage/README.md` and `UnityPerfettoPackage/Samples~/Example/` for the full example.
 
+### Regular Android APK (Unity Build window)
+
+`UnityPerfettoMono` also provides a standalone Android APK smoke example. With `HAMERSOFT_PERFETTO` defined for Android (enabled by default), `Assets/Editor/PerfettoBuildProcessor.cs` hooks into the normal Build window / Build Profile flow and `Assets/Scripts/PerfettoAndroidSmoke.cs` bootstraps the on-device UI (emit marker/counters, runtime metrics, stop/save `.pftrace`). The host→Unity `SendMessage` receiver and UI are UaaL-only (`HAMERSOFT_PERFETTO_UAAL`, added temporarily by `UaaLExport.ExportTo`). Without `HAMERSOFT_PERFETTO`, the example and build hook compile out. See `UnityPerfettoAndroid/README.md` for build and trace-pull steps.
+
 ## CI
 
 GameCI package tests run on Unity 6000.4.11f1 only (Unity 7 is excluded until GameCI supports it).
