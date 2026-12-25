@@ -87,6 +87,142 @@ Notes:
 - The built-in default config is a good starting point; only supply bytes when you need custom
   buffers, data sources, or durations.
 
+## Default tracking helpers
+
+For everyday scope tracking without specifying a category each time, use `PerfettoMarker`
+(ProfilerMarker-style) or the single-argument `Perfetto.ScopedSlice`. Both default to the `"unity"`
+category (`PerfettoMarker.DefaultCategory`) and are safe no-ops off Android / in the Editor.
+
+```csharp
+using Hamersoft.UnityPerfetto;
+using UnityEngine;
+
+public class WorkExample : MonoBehaviour
+{
+    private static readonly PerfettoMarker s_UpdateMarker = new PerfettoMarker("UpdateWork");
+
+    void Update()
+    {
+        // using scope (supports nesting, dispose is idempotent)
+        using (s_UpdateMarker.Auto())
+        {
+            // traced work
+        }
+
+        // or explicit begin/end pairs
+        s_UpdateMarker.Begin();
+        try
+        {
+            // traced work
+        }
+        finally
+        {
+            s_UpdateMarker.End();
+        }
+    }
+}
+```
+
+`Perfetto.ScopedSlice(name)` is a one-line equivalent for the default category:
+
+```csharp
+using (Perfetto.ScopedSlice("UpdateWork"))
+{
+    // traced work in category "unity"
+}
+```
+
+Pass a custom category with `new PerfettoMarker("UpdateWork", "frame")` or
+`Perfetto.ScopedSlice("frame", "UpdateWork")`.
+
+## Loading a TraceConfig
+
+`PerfettoTraceConfig` loads binary Perfetto `TraceConfig` bytes for `Perfetto.StartSession(byte[])`.
+Every helper is runtime-safe (never throws), validates input, and publishes error details to
+`Perfetto.LastError`.
+
+**From disk** (synchronous, returns `PerfettoStatus`):
+
+```csharp
+using Hamersoft.UnityPerfetto;
+
+var status = PerfettoTraceConfig.StartSessionFromFile(
+    "/sdcard/Download/my_trace_config.binpb", out string error);
+if (status != PerfettoStatus.Ok)
+{
+    Debug.LogError($"StartSessionFromFile failed: {status} ({error})");
+}
+```
+
+To just read the bytes, use `PerfettoTraceConfig.TryLoadFromFile(path, out byte[] config, out string error)`
+(and pass `config` to `Perfetto.StartSession(config)`).
+
+**From Unity Resources** (synchronous): place a binary `.bytes` file such as
+`Assets/Resources/perfetto_config.bytes` (imported as a `TextAsset` with binary bytes intact) and
+load it by resource path without the extension:
+
+```csharp
+var status = PerfettoTraceConfig.StartSessionFromResources("perfetto_config", out string error);
+// or: PerfettoTraceConfig.TryLoadFromResources("perfetto_config", out byte[] config, out string error);
+```
+
+**From a web URI (coroutine)**, with an `http`/`https` URL:
+
+```csharp
+IEnumerator StartFromWeb()
+{
+    yield return PerfettoTraceConfig.LoadFromUri("https://example.com/config.binpb",
+        (byte[] config, PerfettoStatus status, string error) =>
+        {
+            if (status == PerfettoStatus.Ok)
+                Debug.Log($"Loaded {config.Length} config bytes");
+            else
+                Debug.LogError($"Load failed: {status} ({error})");
+        });
+
+    // Or download and start in one step:
+    yield return PerfettoTraceConfig.StartSessionFromUri("https://example.com/config.binpb",
+        (PerfettoStatus status, string error) =>
+        {
+            if (status != PerfettoStatus.Ok)
+                Debug.LogError($"StartSessionFromUri failed: {status} ({error})");
+        });
+}
+```
+
+**From a web URI (async Task)**:
+
+```csharp
+var result = await PerfettoTraceConfig.LoadFromUriAsync("https://example.com/config.binpb");
+if (result.IsOk)
+{
+    var status = Perfetto.StartSession(result.Config);
+    if (status != PerfettoStatus.Ok)
+        Debug.LogError($"StartSession failed: {status} ({Perfetto.LastError})");
+}
+else
+{
+    Debug.LogError($"Load failed: {result.Status} ({result.Error})");
+}
+
+// Or download and start in one step:
+var status = await PerfettoTraceConfig.StartSessionFromUriAsync("https://example.com/config.binpb");
+if (status != PerfettoStatus.Ok)
+    Debug.LogError($"StartSessionFromUriAsync failed: {status} ({Perfetto.LastError})");
+```
+
+Notes:
+- Config bytes must be a serialized Perfetto `TraceConfig` protobuf in **binary** form
+  (`.binpb`/`.pb`), **not** the textproto form. Convert textproto with Perfetto tooling, e.g.
+  `protoc --encode=perfetto.protos.TraceConfig perfetto_config.proto < config.textproto > config.binpb`.
+- `ValidateConfigBytes(byte[], out string)` checks non-empty and the `MaxConfigBytes` cap (1 MiB);
+  `ValidateHttpUri(string, out string)` requires an absolute `http`/`https` URI. Web requests use
+  `DefaultTimeoutSeconds` (10 s).
+- Coroutine callbacks are invoked exactly once (with `config == null` on failure); Task loaders
+  return `PerfettoTraceConfigLoadResult` (`Status`, `Config`, `Error`, `IsOk`).
+- The bytes are passed through to native `StartSession`, which decides protobuf structural validity;
+  loaders do not parse protobuf in C#.
+
 ## Notes
 
 - Fixed compile-time categories (v1): `default`, `unity`, `android`, `cpu`, `frame`. Unknown
