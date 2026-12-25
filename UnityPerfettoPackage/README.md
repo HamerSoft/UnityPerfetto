@@ -7,6 +7,219 @@ native `libunityperfetto` library (vendored Perfetto C SDK). Calls are safe on n
 targets and in the Unity Editor (they no-op / return `NotSupported`) so the API can compile
 everywhere.
 
+## Getting started in 5 minutes
+
+### Install (pick one)
+
+**Option A — UPM git URL:** in Unity Package Manager choose **Add package from git URL**, or add
+an entry to `Packages/manifest.json`:
+
+```json
+"com.hamersoft.unityperfetto": "https://github.com/HamerSoft/UnityPerfetto.git?path=UnityPerfettoPackage#main"
+```
+
+Pin a release tag instead of `main` for reproducible builds, e.g.
+`https://github.com/HamerSoft/UnityPerfetto.git?path=UnityPerfettoPackage#<tag>`.
+
+**Option B — local path / copy into `Packages/`:** clone or download this repo, then either copy
+`UnityPerfettoPackage/` into `<YourUnityProject>/Packages/com.hamersoft.unityperfetto/`, or add a
+local path entry to `Packages/manifest.json`:
+
+```json
+"com.hamersoft.unityperfetto": "file:../UnityPerfetto/UnityPerfettoPackage"
+```
+
+No scripting defines, ProjectSettings changes, or editor/build hooks are required for consumers.
+
+**What ships:**
+- Runtime C# API (`Perfetto`, `PerfettoMarker`, `PerfettoTraceConfig`, `PerfettoTrace`) plus the
+  drop-in `PerfettoBootstrap` MonoBehaviour.
+- Vendored native `libunityperfetto.so` for 3 Android ABIs: `arm64-v8a`, `armeabi-v7a`, `x86_64`.
+- `Samples~/Example` (import via **Window > Package Manager > UnityPerfettoPackage > Samples > Example**),
+  including the ready-to-copy `PerfettoCrossBoundaryReceiver.cs` for UaaL.
+
+### No-code drop-in (regular Android APK)
+
+Add the `PerfettoBootstrap` component (**Add Component > Perfetto > Perfetto Bootstrap**) to a
+GameObject in your startup scene. Defaults: `backend = InProcess`, `autoStartSession = true`,
+`startOnEnable = true`, `stopAndSaveOnDisable = true`, `traceFilePrefix = "unityperfetto"`,
+`showOnScreenControls = true`, `logToConsole = true`.
+
+On Android it starts a session on Enable, shows a small IMGUI panel with **Start Tracing** /
+**Stop & Save Trace**, and writes `<prefix>-<timestamp>.pftrace` to `Application.persistentDataPath`
+when stopped or disabled. Set `showOnScreenControls = false` to hide the IMGUI. Drive it from code
+via `SessionActive`, `LastTracePath`, `LastStatus`, `LastErrorMessage` and `StartTracing()`,
+`StopAndSaveTrace()`, `StopTracing()`, `ShutdownTracing()`. In the Editor / on desktop it is a safe
+no-op.
+
+### Minimal copy-paste C# example
+
+```csharp
+using Hamersoft.UnityPerfetto;
+using UnityEngine;
+
+public class QuickstartTrace : MonoBehaviour
+{
+    void Start()
+    {
+        var status = Perfetto.Init(PerfettoBackend.InProcess);
+        if (status != PerfettoStatus.Ok)
+        {
+            Debug.LogError($"Perfetto.Init failed: {status} ({Perfetto.LastError})");
+            return;
+        }
+
+        status = Perfetto.StartSession(); // default binary TraceConfig, 64KB buffer
+        if (status != PerfettoStatus.Ok)
+        {
+            Debug.LogError($"Perfetto.StartSession failed: {status} ({Perfetto.LastError})");
+            return;
+        }
+
+        using (Perfetto.ScopedSlice("unity", "Boot"))
+        {
+            Perfetto.Instant("unity", "Boot.Instant");
+            Perfetto.SetCounter("cpu", "frame.ms", 16.6);
+        }
+
+        ulong id = Perfetto.NextFlowId();
+        Perfetto.BeginAsync("unity", "LoadScene", id);
+        // ... work ...
+        Perfetto.EndAsync("unity", id);
+
+        // Saves <prefix>-<timestamp>.pftrace to Application.persistentDataPath,
+        // falling back from StopSessionToFile to StopSession(out byte[]).
+        status = PerfettoTrace.StopSessionAndSave(out var savedPath, out var error);
+        Debug.Log(status == PerfettoStatus.Ok
+            ? $"Perfetto trace saved: {savedPath}"
+            : $"Perfetto save failed: {status} ({error})");
+
+        Perfetto.Shutdown();
+    }
+}
+```
+
+`PerfettoTrace.GetDefaultTraceDirectory()`, `PerfettoTrace.MakeTracePath(directory, filePrefix)`
+and `PerfettoTrace.StopSessionAndSave(out savedPath, out error, directory, filePrefix)` let you
+choose the directory/prefix. To handle trace bytes yourself, use
+`Perfetto.StopSession(out byte[] trace)` and `File.WriteAllBytes(path, trace)`.
+
+### Pull and open the trace
+
+`Application.persistentDataPath` on Android is the app-private `files/` directory
+(`/data/data/<app-id>/files`). For a debuggable Android APK, use `run-as`:
+
+```bash
+adb shell run-as <app-id> ls files/
+adb exec-out run-as <app-id> cat files/unityperfetto-<timestamp>.pftrace > trace.pftrace
+```
+
+`adb pull` only applies where the file is shell-readable — e.g. if you configure a directory under
+shared/external storage (`/sdcard/Android/data/<app-id>/files/`):
+
+```bash
+adb pull /sdcard/Android/data/<app-id>/files/unityperfetto-<timestamp>.pftrace trace.pftrace
+```
+
+Open `trace.pftrace` in **https://ui.perfetto.dev** (drag-and-drop / load the file locally; no
+server required).
+
+### Rules / gotchas
+
+- **Android runtime only.** Editor and non-Android targets are safe no-ops / return `NotSupported`
+  and never throw, so the API compiles everywhere.
+- **Fixed categories:** `default`, `unity`, `android`, `cpu`, `frame`. Unknown categories return an
+  error status from the native layer (and are ignored by the void C# helpers).
+- **Default vs custom config:** `StartSession()`, `StartSession(null)` and
+  `StartSession(Array.Empty<byte>())` use a built-in default binary `TraceConfig` (track events for
+  the fixed categories, 64KB buffer). Custom configs must be serialized **binary**
+  `TraceConfig` protobuf bytes (`.binpb`/`.pb`), not textproto; see `PerfettoTraceConfig` loaders below.
+- **`InProcess` vs `System`:** only `InProcess` owns a session and supports
+  `StopSession` / `StopSessionToFile` / `PerfettoTrace.StopSessionAndSave` / custom `TraceConfig`.
+  `System` emits to the system Perfetto service — in-process session start/stop/readback is not
+  supported there.
+- **Process-global native singleton:** one owner of `Init` / `StartSession` / `Shutdown`. In UaaL,
+  the Android host and Unity share one native library in one process; do not double-init,
+  double-start, or stop/shutdown each other's session (see Recipe 2).
+- **Error surface:** check returned `PerfettoStatus` values and `Perfetto.LastError`;
+  `PerfettoBootstrap` also exposes `LastStatus` and `LastErrorMessage`.
+
+### Recipes
+
+#### 1. Regular Android APK
+
+1. Install the package (git URL or local `Packages/` entry/copy).
+2. Add `PerfettoBootstrap` to a startup scene GameObject (or call the static API from your own
+   script). Optionally set `traceFilePrefix`, `showOnScreenControls = false`, or
+   `stopAndSaveOnDisable = false`.
+3. Build your Android APK as usual (no defines or build hooks needed) and install/run it.
+4. Tap **Stop & Save Trace** (or disable the component / call `StopAndSaveTrace()`), note the
+   `LastTracePath` in logcat, then pull the `.pftrace` with the `run-as` commands above and open it
+   in https://ui.perfetto.dev.
+
+#### 2. UaaL (Android host + Unity)
+
+1. **Install the bindings in the Android host:** place `PerfettoBindings-<version>.aar` in the
+   host app's `libs/` folder and add:
+
+   ```kotlin
+   dependencies {
+       implementation(files("libs/PerfettoBindings-<version>.aar"))
+   }
+   ```
+
+   or depend on the `:perfetto-bindings` module (`implementation(project(":perfetto-bindings"))`;
+   build it with `./gradlew :perfetto-bindings:assembleDebug` in `UnityPerfettoAndroid`). The host
+   and embedded Unity player share `libunityperfetto.so` in the same process.
+2. **Copy `Samples~/Example/PerfettoCrossBoundaryReceiver.cs`** into your Unity project and attach
+   it to a GameObject named exactly `PerfettoCrossBoundary`.
+3. **Host starts a cross-boundary async span and hands the cookie to Unity:**
+
+   ```kotlin
+   import com.hamersoft.unityperfetto.Backend
+   import com.hamersoft.unityperfetto.Perfetto
+   import com.unity3d.player.UnityPlayer
+
+   Perfetto.init(Backend.IN_PROCESS)
+   Perfetto.startSession()
+
+   val cookie = Perfetto.beginAsync("android", "host_to_unity") // "category|trackId"
+   UnityPlayer.UnitySendMessage("PerfettoCrossBoundary", "EndAsyncSlice", cookie)
+   ```
+
+   The cookie format is `category|trackId` (e.g. `android|42`).
+   `PerfettoCrossBoundaryReceiver.EndAsyncSlice(cookie)` calls `Perfetto.EndAsync(cookie)`, which
+   parses the cookie and ends the matching async track; malformed cookies are a safe no-op
+   returning `false`. See the detailed section below and `Samples~/Example/README.md` for more.
+4. **Coordinate session ownership (required):** because the native singleton is process-global,
+   exactly one side owns `Init`/`StartSession`/stop/save/`Shutdown`:
+   - *Host owns the session (recommended for UaaL):* host calls `Perfetto.init` /
+     `Perfetto.startSession` and stops/saves the trace; on the Unity side set
+     `PerfettoBootstrap.autoStartSession = false` and `startOnEnable = false` (and do not call
+     `Init`/`StartSession` from Unity scripts).
+   - *Unity owns the session:* `PerfettoBootstrap` (or your Unity code) calls `Init`/`StartSession`
+     and stops/saves; the host only calls `Perfetto.beginAsync` after Unity is ready and never
+     calls `init`/`startSession`/`shutdown` or stops Unity's session.
+   Never let both sides blindly call `init`/`startSession` or stop/shutdown each other's session.
+5. **Pull the trace** from wherever the owning side saved it — typically
+   `adb shell run-as <host-app-id> ls files/` then
+   `adb exec-out run-as <host-app-id> cat files/<trace>.pftrace > trace.pftrace` — and open it in
+   https://ui.perfetto.dev.
+
+#### 3. Both (standalone APK and UaaL from one Unity project)
+
+- Use the same `PerfettoBootstrap` / static `Perfetto` API for the standalone APK build; no Android
+  host AAR or cross-boundary receiver is required there.
+- For the UaaL build, the Android host adds the bindings AAR/module and sends
+  `UnityPlayer.UnitySendMessage("PerfettoCrossBoundary", "EndAsyncSlice", cookie)` using cookies
+  returned by `Perfetto.beginAsync(...)`; copy `PerfettoCrossBoundaryReceiver.cs` onto a GameObject
+  named `PerfettoCrossBoundary`.
+- Keep **one** session owner in the UaaL configuration: recommended is host-owned
+  `init`/`startSession`/stop/save with Unity's auto-start disabled or gated
+  (`autoStartSession = false` / `startOnEnable = false`, e.g. via a scene variant or runtime check),
+  while the standalone APK keeps auto-start enabled. Alternatively gate the host init and let Unity
+  own the session. Pull traces with the same `run-as` commands in both builds.
+
 ## Supported
 
 - Android runtime (arm64-v8a, armeabi-v7a, x86_64). Editor/non-Android: safe no-op.

@@ -1,6 +1,15 @@
 # UnityPerfetto Example
 
-This sample shows the core C# API and the Android-host -> Unity cross-boundary async span flow.
+For **regular Android APK** tracing you do not need any sample code: add the runtime
+`PerfettoBootstrap` component (**Add Component > Perfetto > Perfetto Bootstrap**) to a GameObject in
+your startup scene. It uses `InProcess` by default, starts a session on Enable, provides an optional
+IMGUI **Start Tracing / Stop & Save Trace** panel (`showOnScreenControls = false` to hide it), and
+saves a timestamped `.pftrace` to `Application.persistentDataPath`. See the package README
+(`Getting started in 5 minutes`, Recipe 1) for install, trace pull commands, and gotchas.
+
+This sample's `PerfettoCrossBoundaryReceiver.cs` is for **UaaL**: an Android host starts a trace
+span and hands a cookie to Unity so Unity can end that same span via
+`UnityPlayer.UnitySendMessage`.
 
 ## Cross-boundary (UaaL / Android host)
 
@@ -51,3 +60,10 @@ public void EndAsyncSlice(string cookie)
 - Cookie format is `category|trackId` (e.g. `android|42`). You can also pass the raw id and category separately if you control both sides.
 - `Perfetto.EndAsync(cookie)` is a safe no-op when the cookie is malformed.
 - `BeginAsync/EndAsync` use a named track keyed by the numeric id, so they work across threads/bindings in the same process.
+- Session ownership: the native library is a process-global singleton. Either the host owns
+  `Perfetto.init` / `startSession` / stop/save (disable `PerfettoBootstrap.autoStartSession` and
+  `startOnEnable` in Unity), or Unity owns them and the host only calls `beginAsync` after Unity is
+  ready. Do not double-start or stop/shutdown each other's session.
+- Install `PerfettoBindings-<version>.aar` in the host (`implementation(files("libs/PerfettoBindings-<version>.aar"))`
+  or the `:perfetto-bindings` module). Full steps and trace pull commands are in Recipe 2 of the
+  package README.
