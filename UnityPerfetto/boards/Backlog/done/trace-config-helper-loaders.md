@@ -1,5 +1,6 @@
 ---
 title: TraceConfig helper loaders (disk, web URI, Resources)
+description: We can also replicate the Unity3D ProfilerMarker with a using scope where we track the start and stop of a trace.
 reporter: Ruben Hamers
 priority: medium
 ---
