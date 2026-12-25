@@ -26,6 +26,18 @@ namespace Hamersoft.UnityPerfetto
         {
             try
             {
+                if (SessionActive && _startedByThisComponent)
+                {
+                    LastStatus = PerfettoStatus.AlreadyInitialized;
+                    LastErrorMessage = "Perfetto session is already active for this component.";
+                    if (logToConsole)
+                    {
+                        Debug.Log("[PerfettoBootstrap] StartTracing skipped: " + LastErrorMessage);
+                    }
+
+                    return LastStatus;
+                }
+
                 var initStatus = Perfetto.Init(backend);
                 LastStatus = initStatus;
                 LastErrorMessage = Perfetto.LastError;
@@ -58,8 +70,11 @@ namespace Hamersoft.UnityPerfetto
             {
                 LastStatus = PerfettoStatus.Internal;
                 LastErrorMessage = e.Message;
-                SessionActive = false;
-                _startedByThisComponent = false;
+                if (!_startedByThisComponent)
+                {
+                    SessionActive = false;
+                }
+
                 if (logToConsole)
                 {
                     Debug.LogError("[PerfettoBootstrap] StartTracing failed: " + e);
@@ -285,11 +300,13 @@ namespace Hamersoft.UnityPerfetto
                 return;
             }
 
+            const int width = 360;
+            const int height = 150;
+            var areaStarted = false;
             try
             {
-                const int width = 360;
-                const int height = 150;
                 GUILayout.BeginArea(new Rect(10, 10, width, height), GUI.skin.box);
+                areaStarted = true;
                 GUILayout.Label("Perfetto (" + backend + ")");
                 GUILayout.Label("Active: " + SessionActive + " Status: " + LastStatus);
                 GUILayout.Label("Last: " + (string.IsNullOrEmpty(LastTracePath) ? "(none)" : LastTracePath));
@@ -308,8 +325,6 @@ namespace Hamersoft.UnityPerfetto
                         StopAndSaveTrace();
                     }
                 }
-
-                GUILayout.EndArea();
             }
             catch (Exception e)
             {
@@ -318,6 +333,13 @@ namespace Hamersoft.UnityPerfetto
                 if (logToConsole)
                 {
                     Debug.LogError("[PerfettoBootstrap] OnGUI failed: " + e);
+                }
+            }
+            finally
+            {
+                if (areaStarted)
+                {
+                    GUILayout.EndArea();
                 }
             }
         }
