@@ -250,7 +250,6 @@ namespace Hamersoft.UnityPerfetto
 
             var status = Perfetto.StartSession(result.Config);
             if (status != PerfettoStatus.Ok) PublishFailure(Perfetto.LastError);
-            else Perfetto.SetLastError(null);
             return status;
         }
 
@@ -351,9 +350,18 @@ namespace Hamersoft.UnityPerfetto
                     request.Dispose();
                 }
             }
-            else if (status == PerfettoStatus.Ok)
+            else
             {
-                status = Fail("Failed to create TraceConfig web request.", out error, PerfettoStatus.Internal);
+                // CreateWebRequest validates but does not publish; publish here so coroutine
+                // loaders follow the same LastError contract as the Task/sync loaders.
+                if (status == PerfettoStatus.Ok)
+                {
+                    status = Fail("Failed to create TraceConfig web request.", out error, PerfettoStatus.Internal);
+                }
+                else
+                {
+                    PublishFailure(error);
+                }
             }
 
             onComplete?.Invoke(config, status, error);

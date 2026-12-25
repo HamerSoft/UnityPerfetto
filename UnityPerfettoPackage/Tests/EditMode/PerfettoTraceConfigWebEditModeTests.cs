@@ -29,6 +29,7 @@ namespace Hamersoft.UnityPerfetto.Tests
             Assert.That(status, Is.EqualTo(PerfettoStatus.InvalidArgument));
             Assert.That(config, Is.Null);
             Assert.That(error, Is.Not.Null.And.Not.Empty);
+            Assert.That(Perfetto.LastError, Is.EqualTo(error));
         }
 
         [Test]
@@ -63,6 +64,7 @@ namespace Hamersoft.UnityPerfetto.Tests
             Assert.That(calls, Is.EqualTo(1));
             Assert.That(status, Is.EqualTo(PerfettoStatus.InvalidArgument));
             Assert.That(error, Is.Not.Null.And.Not.Empty);
+            Assert.That(Perfetto.LastError, Is.EqualTo(error));
         }
 
         [Test]
