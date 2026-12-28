@@ -45,7 +45,7 @@ namespace Hamersoft.UnityPerfetto.Smoke
         public void EndAsyncSlice(string cookie)
         {
             var ok = Perfetto.EndAsync(cookie);
-            Perfetto.Instant("unity", "uual.cross_boundary_end");
+            Perfetto.Instant("unity", "uaal.cross_boundary_end");
             Debug.Log($"[UnityPerfetto] EndAsyncSlice cookie='{cookie}' ok={ok}");
         }
 
@@ -75,9 +75,9 @@ namespace Hamersoft.UnityPerfetto.Smoke
 
             // A small Unity-side slice representing actual detection work.
             var workStart = MonotonicNowNs();
-            Perfetto.BeginSlice("unity", "uual.unity_detection_work");
-            Perfetto.Instant("unity", "uual.cross_boundary_detected");
-            Perfetto.SetCounter("unity", "uual.cross_boundary_latency_us", latencyUs);
+            Perfetto.BeginSlice("unity", "uaal.unity_detection_work");
+            Perfetto.Instant("unity", "uaal.cross_boundary_detected");
+            Perfetto.SetCounter("unity", "uaal.cross_boundary_latency_us", latencyUs);
             Perfetto.EndSlice("unity");
             var workUs = Math.Max(0, (MonotonicNowNs() - workStart) / 1000);
 
@@ -86,11 +86,11 @@ namespace Hamersoft.UnityPerfetto.Smoke
             var heapBytes = Profiler.GetMonoUsedSizeLong();
             var gcBytes = GC.GetTotalMemory(false);
 
-            Perfetto.SetCounter("unity", "uual.work_us", workUs);
-            Perfetto.SetCounter("unity", "uual.fps", fps);
-            Perfetto.SetCounter("unity", "uual.frame_ms", frameMs);
-            Perfetto.SetCounter("unity", "uual.mono_heap_bytes", heapBytes);
-            Perfetto.SetCounter("unity", "uual.gc_bytes", gcBytes);
+            Perfetto.SetCounter("unity", "uaal.work_us", workUs);
+            Perfetto.SetCounter("unity", "uaal.fps", fps);
+            Perfetto.SetCounter("unity", "uaal.frame_ms", frameMs);
+            Perfetto.SetCounter("unity", "uaal.mono_heap_bytes", heapBytes);
+            Perfetto.SetCounter("unity", "uaal.gc_bytes", gcBytes);
 
             _sampleCount++;
             _latencySumUs += latencyUs;
