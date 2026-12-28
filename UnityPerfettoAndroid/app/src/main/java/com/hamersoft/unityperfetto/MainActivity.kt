@@ -218,8 +218,8 @@ private fun launchUnity(context: Context): String = runCatching {
 }.getOrElse { "Launch Unity failed: $it" }
 
 private fun beginAsyncAndSendToUnity(): String = runCatching {
-    Perfetto.instant("android", "uual.button_press")
-    val cookie = Perfetto.beginAsync("android", "uual.host_to_unity")
+    Perfetto.instant("android", "uaal.button_press")
+    val cookie = Perfetto.beginAsync("android", "uaal.host_to_unity")
     val sentMonotonicNs = System.nanoTime()
     val send = Class.forName(UNITY_PLAYER).getMethod(
         "UnitySendMessage",
@@ -231,17 +231,17 @@ private fun beginAsyncAndSendToUnity(): String = runCatching {
     // PerfettoCrossBoundaryReceiver.CrossBoundaryMarker measures the latency
     // from this host timestamp to Unity detection, ends the async span and
     // reports metrics back to UaaLMetrics.
-    val payload = "$cookie|$sentMonotonicNs|uual.host_to_unity"
+    val payload = "$cookie|$sentMonotonicNs|uaal.host_to_unity"
     send.invoke(null, UNITY_RECEIVER, "CrossBoundaryMarker", payload)
     val sendUs = (System.nanoTime() - sentMonotonicNs) / 1000
-    Perfetto.counter("android", "uual.host_send_us", sendUs)
+    Perfetto.counter("android", "uaal.host_send_us", sendUs)
     val msg = "Sent cookie=$cookie send=${sendUs}us"
     Log.i(TAG, msg)
     msg
 }.getOrElse { "Send failed: $it" }
 
 private fun stopAndSaveTrace(context: Context): String = runCatching {
-    val path = File(context.filesDir, "uual-${System.currentTimeMillis()}.pftrace").absolutePath
+    val path = File(context.filesDir, "uaal-${System.currentTimeMillis()}.pftrace").absolutePath
     val status = Perfetto.stopSessionToFile(path)
     val size = runCatching { File(path).length() }.getOrDefault(0L)
     UaaLMetrics.reportTrace(status.toString(), path, size, Perfetto.lastError())

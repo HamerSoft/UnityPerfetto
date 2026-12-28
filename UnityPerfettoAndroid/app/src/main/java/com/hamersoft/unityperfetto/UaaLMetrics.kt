@@ -71,12 +71,12 @@ object UaaLMetrics {
         _samples.value = (_samples.value + sample).takeLast(20)
 
         // Also mirror the measured metrics into the Perfetto trace.
-        Perfetto.instant("unity", "uual.cross_boundary_detected")
-        Perfetto.counter("unity", "uual.cross_boundary_latency_us", latencyUs)
-        Perfetto.counter("unity", "uual.fps", fps.toDouble())
-        Perfetto.counter("unity", "uual.frame_ms", frameMs.toDouble())
-        Perfetto.counter("unity", "uual.mono_heap_bytes", heapBytes)
-        Perfetto.counter("unity", "uual.gc_bytes", gcBytes)
+        Perfetto.instant("unity", "uaal.cross_boundary_detected")
+        Perfetto.counter("unity", "uaal.cross_boundary_latency_us", latencyUs)
+        Perfetto.counter("unity", "uaal.fps", fps.toDouble())
+        Perfetto.counter("unity", "uaal.frame_ms", frameMs.toDouble())
+        Perfetto.counter("unity", "uaal.mono_heap_bytes", heapBytes)
+        Perfetto.counter("unity", "uaal.gc_bytes", gcBytes)
 
         android.util.Log.i(
             "UnityPerfetto.UaaL",

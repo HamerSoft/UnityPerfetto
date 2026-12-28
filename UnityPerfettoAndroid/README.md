@@ -90,7 +90,7 @@ Unity's `PerfettoCrossBoundaryReceiver` compares the host `System.nanoTime()` ti
 - FPS, frame time, Mono heap, GC total memory
 - Saved trace path/status/size and Perfetto `lastError`
 
-The same latency, runtime metrics, and host send time are recorded as Perfetto counters (`uual.cross_boundary_latency_us`, `uual.work_us`, `uual.fps`, `uual.frame_ms`, `uual.mono_heap_bytes`, `uual.gc_bytes`, `uual.host_send_us`) alongside the `uual.host_to_unity` async slice. The standalone Unity APK (`PerfettoAndroidSmoke`) displays runtime metrics in its `OnGUI` and records `smoke.*` counters, but intentionally omits the host→Unity cross-boundary section because `UnitySendMessage` only applies to the embedded UaaL player.
+The same latency, runtime metrics, and host send time are recorded as Perfetto counters (`uaal.cross_boundary_latency_us`, `uaal.work_us`, `uaal.fps`, `uaal.frame_ms`, `uaal.mono_heap_bytes`, `uaal.gc_bytes`, `uaal.host_send_us`) alongside the `uaal.host_to_unity` async slice. The standalone Unity APK (`PerfettoAndroidSmoke`) displays runtime metrics in its `OnGUI` and records `smoke.*` counters, but intentionally omits the host→Unity cross-boundary section because `UnitySendMessage` only applies to the embedded UaaL player.
 
 ### Notes
 
